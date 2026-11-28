@@ -28,6 +28,11 @@ env/
 .ruff_cache/
 *.egg-info/
 
+# --- Demo assets ----------------------------------------------------------
+# Demo GIFs are documentation and must be committed.
+!assets/
+!assets/*.gif
+
 # --- Runtime / tooling ----------------------------------------------------
 .run/
 .vercel/

@@ -2,6 +2,14 @@
 
 **A pre-trade risk firewall and kill-switch engine for autonomous trading agents.**
 
+### ▶ [Live Production Demo](https://aegiscore-risk-firewall-aeroblendofficials-projects.vercel.app)
+
+Running live on Vercel — stateless OCaml engine, real risk terminal, zero runtime dependencies.
+
+![AegisCore Live Risk Firewall Demo](assets/aegiscore_stress_test.gif)
+
+*Sub-10 µs OCaml pre-trade invariant enforcement — `NotionalCapExceeded`, `FatFingerDeviation`, `RateLimitExceeded` — firing during live flash-crash and agent-hallucination stress tests.*
+
 A Python trading agent generates orders. Every order is intercepted by a native
 OCaml state machine that enforces five formal risk invariants before anything
 reaches the book. Verdicts, typed rejection reasons and IPC latency stream live
