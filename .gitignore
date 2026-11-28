@@ -1,0 +1,45 @@
+# --- OCaml build intermediates -------------------------------------------------
+*.cmi
+*.cmx
+*.cmo
+*.o
+*.tmp
+aegis_firewall
+aegis_firewall.tmp
+
+# Windows/macOS host binaries are build artifacts, not deployment inputs.
+# Vercel needs the Linux binary, so it is explicitly re-included below.
+*.exe
+aegis_firewall_macos
+
+# The precompiled static Linux engine IS committed: Vercel has no OCaml
+# toolchain, and runtime resolvers copy it to /tmp/aegis_firewall.
+!aegis_firewall_linux
+!api/bin/aegis_firewall_linux
+
+# --- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# --- Runtime / tooling ----------------------------------------------------
+.run/
+.vercel/
+node_modules/
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+.vercel
+
+# Vercel CLI build leftovers
+.vercel/
+pyproject.toml
+uv.lock

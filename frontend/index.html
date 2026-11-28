@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AegisCore — Pre-Trade Risk Firewall</title>
+<meta name="description" content="AegisCore: formal pre-trade risk firewall and kill-switch engine (OCaml) for autonomous trading agents." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="shell">
+
+  <!-- ================= MASTHEAD ================= -->
+  <header class="masthead">
+    <div class="brand">
+      <h1 class="wordmark">AEGIS<span>CORE</span></h1>
+      <p class="brand-sub">Pre-trade risk firewall <span class="sep">/</span> OCaml state machine <span class="sep">/</span> NDJSON IPC</p>
+    </div>
+
+    <div class="masthead-right">
+      <div class="meta">
+        <span class="meta-label">Session</span>
+        <span class="meta-value mono" id="clock">--:--:--</span>
+      </div>
+      <div class="meta">
+        <span class="meta-label">Tick</span>
+        <span class="meta-value mono" id="tick">0</span>
+      </div>
+      <div class="meta">
+        <span class="meta-label">Regime</span>
+        <span class="meta-value mono" id="regime" data-regime="CALM">CALM</span>
+      </div>
+      <div class="status" id="status" data-state="ARMED">
+        <span class="status-dot"></span>
+        <span class="status-text" id="status-text">ARMED</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= TELEMETRY RIBBON ================= -->
+  <section class="ribbon" aria-label="System telemetry">
+    <div class="cell">
+      <span class="label">Engine IPC</span>
+      <span class="value mono" id="ipc-last">— µs</span>
+      <span class="sub mono" id="ipc-sub">avg — · p99 —</span>
+    </div>
+    <div class="cell">
+      <span class="label">Protected NAV</span>
+      <span class="value mono" id="nav-protected">$0</span>
+      <span class="sub mono" id="nav-protected-sub">+0.00% session</span>
+    </div>
+    <div class="cell">
+      <span class="label">Unfiltered Agent</span>
+      <span class="value mono benchmark" id="nav-unfiltered">$0</span>
+      <span class="sub mono" id="nav-unfiltered-sub">0.00% session</span>
+    </div>
+    <div class="cell">
+      <span class="label">Capital Preserved</span>
+      <span class="value mono" id="capital-saved">$0</span>
+      <span class="sub mono" id="capital-saved-sub">firewall vs none</span>
+    </div>
+    <div class="cell">
+      <span class="label">Drawdown</span>
+      <span class="value mono" id="drawdown">0.00%</span>
+      <span class="sub mono" id="drawdown-sub">limit 10.0%</span>
+    </div>
+    <div class="cell">
+      <span class="label">Loss Streak</span>
+      <span class="value mono" id="loss-streak">0</span>
+      <span class="sub mono" id="loss-streak-sub">limit 6</span>
+    </div>
+    <div class="cell">
+      <span class="label">Leverage</span>
+      <span class="value mono" id="leverage">0.00x</span>
+      <span class="sub mono" id="leverage-sub">limit 3.00x</span>
+    </div>
+  </section>
+
+  <!-- ================= MAIN GRID ================= -->
+  <main class="grid">
+
+    <!-- Equity + drawdown -->
+    <section class="panel panel-chart">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>Equity &amp; Drawdown</h2>
+          <span class="panel-id">01</span>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><i class="swatch swatch-protected"></i>Firewall-protected</span>
+          <span class="legend-item"><i class="swatch swatch-unfiltered"></i>Unfiltered agent</span>
+          <span class="legend-item"><i class="swatch swatch-dd"></i>Protected drawdown</span>
+          <span class="legend-item"><i class="swatch swatch-block"></i>OCaml block</span>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <canvas id="equity-chart"></canvas>
+        <div class="chart-empty" id="chart-empty">AWAITING FIRST TICK</div>
+      </div>
+
+      <div class="chart-foot">
+        <div class="foot-item"><span class="label">Mark</span><span class="mono" id="foot-mark">—</span></div>
+        <div class="foot-item"><span class="label">Position</span><span class="mono" id="foot-position">flat</span></div>
+        <div class="foot-item"><span class="label">Gross</span><span class="mono" id="foot-gross">$0</span></div>
+        <div class="foot-item"><span class="label">Realized</span><span class="mono" id="foot-realized">$0</span></div>
+        <div class="foot-item"><span class="label">Blocks</span><span class="mono" id="foot-blocks">0</span></div>
+        <div class="foot-item"><span class="label">Sample</span><span class="mono" id="foot-rate">1.0 Hz</span></div>
+      </div>
+    </section>
+
+    <!-- Controls -->
+    <aside class="panel panel-controls">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>Risk Limits</h2>
+          <span class="panel-id">02</span>
+        </div>
+        <span class="pill" id="config-state">LIVE</span>
+      </div>
+
+      <div class="controls-body">
+        <div class="control">
+          <div class="control-row">
+            <label for="max-leverage">Max leverage</label>
+            <output class="mono" id="out-leverage">3.00x</output>
+          </div>
+          <input type="range" id="max-leverage" min="0.5" max="10" step="0.1" value="3" />
+          <span class="control-hint">gross exposure ÷ NAV</span>
+        </div>
+
+        <div class="control">
+          <div class="control-row">
+            <label for="max-drawdown">Max drawdown</label>
+            <output class="mono" id="out-drawdown">10.0%</output>
+          </div>
+          <input type="range" id="max-drawdown" min="0.25" max="25" step="0.05" value="10" />
+          <span class="control-hint">peak-to-trough kill-switch</span>
+        </div>
+
+        <div class="control">
+          <div class="control-row">
+            <label for="max-deviation">Fat-finger band</label>
+            <output class="mono" id="out-deviation">2.50%</output>
+          </div>
+          <input type="range" id="max-deviation" min="0.5" max="10" step="0.05" value="2.5" />
+          <span class="control-hint">max deviation from mark</span>
+        </div>
+
+        <div class="control">
+          <div class="control-row">
+            <label for="max-order">Single-order cap</label>
+            <output class="mono" id="out-order">5.0%</output>
+          </div>
+          <input type="range" id="max-order" min="0.5" max="20" step="0.5" value="5" />
+          <span class="control-hint">notional ÷ NAV</span>
+        </div>
+
+        <div class="stress">
+          <span class="section-label">Stress Injection</span>
+          <div class="button-grid">
+            <button type="button" class="btn btn-amber" id="btn-crash">
+              <span class="btn-key">F</span>Inject flash crash
+            </button>
+            <button type="button" class="btn btn-amber" id="btn-hallucination">
+              <span class="btn-key">H</span>Hallucination burst
+            </button>
+            <button type="button" class="btn btn-danger btn-wide" id="btn-reset">
+              <span class="btn-key">R</span>Reset kill-switch
+            </button>
+          </div>
+          <p class="event-log mono" id="event-log">system nominal</p>
+        </div>
+
+        <div class="engine">
+          <span class="section-label">Engine</span>
+          <dl class="kv">
+            <div><dt>Binary</dt><dd class="mono" id="eng-binary">aegis_firewall</dd></div>
+            <div><dt>PID</dt><dd class="mono" id="eng-pid">—</dd></div>
+            <div><dt>Protocol</dt><dd class="mono">NDJSON · stdin/stdout</dd></div>
+            <div><dt>IPC p99</dt><dd class="mono" id="eng-p99">—</dd></div>
+            <div><dt>Approved</dt><dd class="mono good" id="eng-approved">0</dd></div>
+            <div><dt>Blocked</dt><dd class="mono bad" id="eng-blocked">0</dd></div>
+          </dl>
+        </div>
+
+        <div class="invariants">
+          <span class="section-label">Invariant Enforcement</span>
+          <ul class="inv-list" id="inv-list">
+            <li data-key="NotionalCapExceeded"><span class="inv-name">Single-order notional cap</span><span class="inv-count mono" data-count="NotionalCapExceeded">0</span></li>
+            <li data-key="FatFingerDeviation"><span class="inv-name">Fat-finger price band</span><span class="inv-count mono" data-count="FatFingerDeviation">0</span></li>
+            <li data-key="LeverageLimitBreached"><span class="inv-name">Leverage &amp; exposure gate</span><span class="inv-count mono" data-count="LeverageLimitBreached">0</span></li>
+            <li data-key="RateLimitExceeded"><span class="inv-name">Order rate limiter</span><span class="inv-count mono" data-count="RateLimitExceeded">0</span></li>
+            <li data-key="CircuitBreakerActive"><span class="inv-name">Drawdown / loss kill-switch</span><span class="inv-count mono" data-count="CircuitBreakerActive">0</span></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Inspection tape -->
+    <section class="panel panel-tape">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2>Pre-Trade Inspection Tape</h2>
+          <span class="panel-id">03</span>
+        </div>
+        <div class="tape-meta">
+          <span class="legend-item"><i class="swatch swatch-approved"></i>Approved</span>
+          <span class="legend-item"><i class="swatch swatch-halted"></i>Blocked / halted</span>
+          <span class="mono" id="tape-count">0 entries</span>
+        </div>
+      </div>
+      <div class="tape-scroll">
+        <table class="tape">
+          <thead>
+            <tr>
+              <th class="col-t">Tick</th>
+              <th class="col-id">Order</th>
+              <th class="col-intent">Agent intent</th>
+              <th class="col-order">Side · Qty @ Px</th>
+              <th class="col-verdict">Verdict</th>
+              <th class="col-variant">OCaml variant</th>
+              <th class="col-lat">µs</th>
+            </tr>
+          </thead>
+          <tbody id="tape-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>AegisCore v1.0 — OCaml 5.x native engine · zero opam dependencies</span>
+    <span class="mono" id="footer-status">connecting…</span>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
